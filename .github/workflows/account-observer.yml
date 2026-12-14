@@ -1,0 +1,35 @@
+name: Read-only account monitor
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [observe, verify, probe]
+        default: observe
+  schedule:
+    - cron: '3-58/5 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: account-monitor
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Load pinned observer
+        run: |
+          curl -fsS --retry 2 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/monitor.cjs" -o monitor.cjs
+          echo "8acad1b12af748d52f6fc053de921ad0beca814c4331b1eda3f0076a492b90f0  monitor.cjs" | sha256sum -c -
+          echo "$(dirname "$(find "$RUNNER_TOOL_CACHE/node/22"* -path "*/bin/node" -print -quit)")" >> "$GITHUB_PATH"
+          node --check monitor.cjs
+      - name: Read public state and notify
+        env:
+          SETTINGS: ${{ secrets.READONLY_MONITOR_SETTINGS }}
+          GH_TOKEN: ${{ github.token }}
+          BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MODE: ${{ inputs.mode || 'observe' }}
+        run: node monitor.cjs
