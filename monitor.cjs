@@ -219,6 +219,20 @@ async function run(){
  const prev=JSON.stringify(state)
  let r,flags=[]
  try{r=await observe(cfg,state,now);flags.push(...r.flags)}catch{flags.push('실계좌 공개 조회 실패 · 상태 미확인')}
+ if(env.MODE==='test_report'){
+  check(r&&state.verified)
+  if(state.test20261214){console.log('One-time report already reserved');return}
+  const end=Math.min(cfg.end,Math.max(cfg.a,Math.floor((now-120000)/(4*H))*4*H))
+  const data=end>cfg.a?await Promise.all(['BTC','ETH'].map(c=>dataset(c,cfg.a,end))):[]
+  const p=group(cfg,end,data)
+  const msg=['🧪 테스트 · 8계좌 비교 보고서',format(r),performance(p,cfg),flags.join(' / ')||'실계좌 점검 항목 경고 없음','읽기 전용 · 실제 주문 없음 · 정기 보고 별도'].join('\n')
+  check(msg.length<3800)
+  state.test20261214=now
+  await request(api,{method:'PUT',headers,body:JSON.stringify({branch,sha:file.sha,message:'Reserve one-time delivery check',content:pack(key,state)})})
+  await notify(msg)
+  console.log('Telegram accepted one test report with eight accounts')
+  return
+ }
  if(env.MODE==='probe'){check(r);console.log('Public state probe passed');return}
  if(env.MODE==='validate'){
   check(r&&state.verified)
