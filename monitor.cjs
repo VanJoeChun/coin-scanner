@@ -210,6 +210,16 @@ function performance(p,cfg){
  lines.push('청산여유는 동시 역방향 충격 추정치 · 작을수록 위험','일말 낙폭 기준 · 최고이익이 없으면 반납률 —')
  return lines.join('\n')
 }
+async function control(packet){
+ const link=JSON.parse(env.OBSERVER_LINK)
+ check(link.site==='observer-52a721229cfd83')
+ const body=pack(Buffer.from(link.key,'hex'),{...packet,time:Date.now()})
+ const r=await fetch('https://observer-52a721229cfd83.netlify.app/.netlify/functions/control',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(12000)})
+ check(r.ok)
+ const data=await r.json()
+ check(typeof data.ok==='boolean')
+ return data.ok
+}
 async function run(){
  const cfg=JSON.parse(env.SETTINGS),key=Buffer.from(cfg.key,'hex')
  const api='https://api.github.com/repos/'+env.GITHUB_REPOSITORY+'/contents/monitor-state.bin'
@@ -217,6 +227,17 @@ async function run(){
  const file=await request(api+'?ref='+branch,{headers})
  const state=unpack(key,file.content),now=Date.now(),test=env.MODE==='verify'
  const prev=JSON.stringify(state)
+ if(env.MODE==='enroll'){
+  check(state.verified)
+  const link=JSON.parse(env.OBSERVER_LINK)
+  check(link.site==='observer-52a721229cfd83')
+  const {user,high,since,a,end,seed,thresholds,volCap,band,trigger,fast,fee}=cfg
+  const settings={bot:env.BOT,chat:env.CHAT,config:{user,high,since,a,end,seed,thresholds,volCap,band,trigger,fast,fee},initial:{verified:true,day:state.day,open:state.open,high:state.high,report:state.report,since:state.since,flags:state.flags,warned:state.warned}}
+  check(settings.bot&&settings.chat)
+
+  check(await control({op:'setup',data:settings}))
+  return
+ }
  let r,flags=[]
  try{r=await observe(cfg,state,now);flags.push(...r.flags)}catch{flags.push('실계좌 공개 조회 실패 · 상태 미확인')}
  if(env.MODE==='test_report'){
@@ -285,7 +306,11 @@ async function run(){
    const lines=[sendDaily?'📊 '+day+' 밴쿠버 일일 보고':'⚠️ Hyperliquid 위험 경고',format(r)]
    if(sendDaily)lines.push(performance(p,cfg))
    lines.push(signature||'점검 항목 경고 없음','읽기 전용 · 자동 주문 없음')
-   await notify(lines.join('\n'))
+   const id=sendDaily?'daily-'+day:'alert-'+crypto.createHash('sha256').update(signature).digest('hex').slice(0,24)+'-'+Math.floor(now/(6*H))
+   const claimed=await control({op:'claim',id}).catch(()=>null)
+   if(claimed!==false){
+    try{await notify(lines.join('\n'))}catch(e){if(claimed)await control({op:'release',id}).catch(()=>{});throw e}
+   }
    if(signature)state.warned=now
    if(sendDaily)state.report=day
   }
