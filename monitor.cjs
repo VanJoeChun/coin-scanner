@@ -227,17 +227,6 @@ async function run(){
  const file=await request(api+'?ref='+branch,{headers})
  const state=unpack(key,file.content),now=Date.now(),test=env.MODE==='verify'
  const prev=JSON.stringify(state)
- if(env.MODE==='enroll'){
-  check(state.verified)
-  const link=JSON.parse(env.OBSERVER_LINK)
-  check(link.site==='observer-52a721229cfd83')
-  const {user,high,since,a,end,seed,thresholds,volCap,band,trigger,fast,fee}=cfg
-  const settings={bot:env.BOT,chat:env.CHAT,config:{user,high,since,a,end,seed,thresholds,volCap,band,trigger,fast,fee},initial:{verified:true,day:state.day,open:state.open,high:state.high,report:state.report,since:state.since,flags:state.flags,warned:state.warned}}
-  check(settings.bot&&settings.chat)
-
-  check(await control({op:'setup',data:settings}))
-  return
- }
  let r,flags=[]
  try{r=await observe(cfg,state,now);flags.push(...r.flags)}catch{flags.push('실계좌 공개 조회 실패 · 상태 미확인')}
  if(env.MODE==='test_report'){

@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [observe, verify, probe, validate, test_report, enroll]
+        options: [observe, verify, probe, validate, test_report]
         default: observe
   schedule:
     - cron: '*/5 * * * *'
@@ -22,7 +22,7 @@ jobs:
       - name: Load pinned observer
         run: |
           curl -fsS --retry 2 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/monitor.cjs" -o monitor.cjs
-          echo "8ad47f64ea57bc55575132d75bf9c335046067eda6e2b6f78e210ed51becaa65  monitor.cjs" | sha256sum -c -
+          echo "24fb19aa0f56f080ac01e54f6956b67569e0faae7ca641055b6245819a739124  monitor.cjs" | sha256sum -c -
           echo "$(dirname "$(find "$RUNNER_TOOL_CACHE/node/22"* -path "*/bin/node" -print -quit)")" >> "$GITHUB_PATH"
           node --check monitor.cjs
       - name: Read public state and notify
